@@ -1,0 +1,274 @@
+<%- include('partials/menu') %>
+
+<div class="container-fluid py-4">
+    <div class="card shadow-sm border-0 mb-4 p-3 bg-white">
+        <div class="row align-items-center">
+            <div class="col-lg-4 col-md-12">
+                <h3 class="fw-bold text-dark m-0">
+                    <i class="bi bi-speedometer2 text-primary me-2"></i>Dashboard
+                </h3>
+                <p class="text-muted small m-0">Gestão financeira e fluxo de despesas</p>
+            </div>
+            <div class="col-lg-8 col-md-12 mt-3 mt-lg-0">
+                <form action="/" method="GET" class="row g-2 justify-content-lg-end">
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted d-block">Data Inicial</label>
+                        <input type="date" name="dataInicio" class="form-control form-control-sm" value="<%= filtros.inicio %>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted d-block">Data Final</label>
+                        <input type="date" name="dataFim" class="form-control form-control-sm" value="<%= filtros.fim %>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted d-block">Status Despesa</label>
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="Todos" <%= filtros.status === 'Todos' ? 'selected' : '' %>>Todas</option>
+                            <option value="Pendente" <%= filtros.status === 'Pendente' ? 'selected' : '' %>>Pendentes</option>
+                            <option value="Pago" <%= filtros.status === 'Pago' ? 'selected' : '' %>>Pagas</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 shadow-sm">
+                            <i class="bi bi-filter"></i> Filtrar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4 text-white">
+        <div class="col-md-2">
+            <div class="card border-0 shadow-sm bg-success p-2 h-100">
+                <div class="card-body">
+                    <small class="text-uppercase opacity-75 fw-bold" style="font-size: 10px;">Ganhos (Período)</small>
+                    <h4 class="fw-bold mb-0">R$ <%= ganhos.toFixed(2) %></h4>
+                    <i class="bi bi-cash-stack fs-1 opacity-25 position-absolute end-0 bottom-0 me-2 mb-2"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2">
+            <div class="card border-0 shadow-sm bg-danger p-2 h-100">
+                <div class="card-body">
+                    <small class="text-uppercase opacity-75 fw-bold" style="font-size: 10px;">Saídas (Período)</small>
+                    <h4 class="fw-bold mb-0">R$ <%= gastos.toFixed(2) %></h4>
+                    <i class="bi bi-wallet2 fs-1 opacity-25 position-absolute end-0 bottom-0 me-2 mb-2"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-info p-2 h-100">
+                <div class="card-body">
+                    <small class="text-uppercase opacity-75 fw-bold" style="font-size: 10px;">A Receber (No Período)</small>
+                    <h4 class="fw-bold mb-0">R$ <%= aReceberPeriodo.toFixed(2) %></h4>
+                    <i class="bi bi-calendar-check fs-1 opacity-25 position-absolute end-0 bottom-0 me-2 mb-2"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-primary p-2 h-100">
+                <div class="card-body">
+                    <small class="text-uppercase opacity-75 fw-bold" style="font-size: 10px;">A Receber (Geral)</small>
+                    <h4 class="fw-bold mb-0">R$ <%= aReceber.toFixed(2) %></h4>
+                    <i class="bi bi-piggy-bank fs-1 opacity-25 position-absolute end-0 bottom-0 me-2 mb-2"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-2">
+            <div class="card border-0 shadow-sm bg-warning text-dark p-2 h-100">
+                <div class="card-body">
+                    <small class="text-uppercase opacity-75 fw-bold" style="font-size: 10px;">Em Atraso</small>
+                    <h4 class="fw-bold mb-0 text-danger">R$ <%= atrasados.toFixed(2) %></h4>
+                    <i class="bi bi-exclamation-octagon fs-1 opacity-25 position-absolute end-0 bottom-0 me-2 mb-2"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-9">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold text-dark">
+                        <i class="bi bi-receipt text-primary me-2"></i>Contas da Loja
+                    </h5>
+                    <div class="btn-group">
+                        <button onclick="gerarRelatorioPDF()" class="btn btn-outline-danger btn-sm shadow-sm me-2">
+                            <i class="bi bi-file-earmark-pdf"></i> PDF
+                        </button>
+                        <button class="btn btn-primary btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#modalDespesa">
+                            <i class="bi bi-plus-lg"></i> Lançar Despesa
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Descrição / Fornecedor</th>
+                                    <th>Vencimento</th>
+                                    <th>Valor</th>
+                                    <th>Status</th>
+                                    <th class="text-center">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (despesas.length > 0) { %>
+                                    <% despesas.forEach(d => { %>
+                                        <tr>
+                                            <td class="ps-4">
+                                                <div class="fw-bold text-dark"><%= d.descricao %></div>
+                                                <small class="text-muted"><%= d.nome_fornecedor ? '🚛 Forn: ' + d.nome_fornecedor : '🏢 Despesa Geral' %></small>
+                                            </td>
+                                            <td><%= d.vencimento.split('-').reverse().join('/') %></td>
+                                            <td class="text-danger fw-bold">R$ <%= d.valor.toFixed(2) %></td>
+                                            <td>
+                                                <span class="badge <%= d.status === 'Pago' ? 'bg-success-subtle text-success border border-success' : 'bg-warning-subtle text-warning-emphasis border border-warning' %>">
+                                                    <%= d.status %>
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <% if(d.status === 'Pendente') { %>
+                                                    <form action="/despesas/pagar/<%= d.id %>" method="POST">
+                                                        <button type="submit" class="btn btn-sm btn-success px-3">Baixa</button>
+                                                    </form>
+                                                <% } else { %>
+                                                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
+                                                <% } %>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                <% } else { %>
+                                    <tr>
+                                        <td colspan="5" class="text-center py-5 text-muted">Nenhum registro encontrado para este período.</td>
+                                    </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3">
+                    <h6 class="fw-bold mb-0 text-center">Gastos por Fornecedor</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="chartDespesas" style="max-height: 200px;"></canvas>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm p-3 mb-4 bg-dark text-white text-center">
+                <small class="opacity-75">LUCRO ESTIMADO NO PERÍODO</small>
+                <h3 class="fw-bold mb-0 <%= lucro >= 0 ? 'text-success' : 'text-danger' %>">R$ <%= lucro.toFixed(2) %></h3>
+                <small class="text-muted small" style="font-size: 10px;">(Ganhos - Saídas)</small>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <h6 class="fw-bold mb-3 border-bottom pb-2">Acesso Rápido</h6>
+                    <div class="d-grid gap-2">
+                        <a href="/vendas" class="btn btn-light btn-sm text-start"><i class="bi bi-cart-plus me-2"></i>Nova Venda</a>
+                        <a href="/financeiro" class="btn btn-light btn-sm text-start"><i class="bi bi-people me-2"></i>Cobrar Clientes</a>
+                        <a href="/fornecedores" class="btn btn-light btn-sm text-start"><i class="bi bi-truck me-2"></i>Fornecedores</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDespesa" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form action="/despesas" method="POST" class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">Nova Despesa Parcelada</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Descrição da Conta</label>
+                    <input type="text" name="descricao" class="form-control" placeholder="Ex: Matéria-prima, Luz, Aluguel" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Vincular Fornecedor (Opcional)</label>
+                    <select name="fornecedor_id" class="form-select">
+                        <option value="">Nenhum / Despesa Geral</option>
+                        <% fornecedores.forEach(f => { %>
+                            <option value="<%= f.id %>"><%= f.nome %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label small fw-bold">Valor Total</label>
+                        <input type="number" step="0.01" name="valor" class="form-control" placeholder="0.00" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label small fw-bold">1º Vencimento</label>
+                        <input type="date" name="vencimento" class="form-control" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label small fw-bold">Parcelas</label>
+                        <input type="number" name="parcelas" class="form-control" value="1" min="1" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary px-4">Salvar Contas</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    const dadosBrutos = <%- JSON.stringify(grafico) %>;
+    if (dadosBrutos.length > 0) {
+        const labels = dadosBrutos.map(item => item.fornecedor);
+        const valores = dadosBrutos.map(item => item.total);
+        const ctx = document.getElementById('chartDespesas').getContext('2d');
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: valores,
+                    backgroundColor: ['#0d6efd', '#dc3545', '#ffc107', '#198754', '#0dcaf0', '#6610f2', '#fd7e14'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    function gerarRelatorioPDF() {
+        const inicio = document.querySelector('input[name="dataInicio"]').value;
+        const fim = document.querySelector('input[name="dataFim"]').value;
+        const status = document.querySelector('select[name="status"]').value;
+        window.open(`/relatorio-despesas?dataInicio=${inicio}&dataFim=${fim}&status=${status}`, '_blank');
+    }
+</script>
+
+<style>
+    body { background-color: #f8f9fa; }
+    .bg-success-subtle { background-color: #d1e7dd; color: #198754; }
+    .bg-warning-subtle { background-color: #fff3cd; color: #856404; }
+    .table td { font-size: 0.9rem; }
+    .card-body { position: relative; } /* Para posicionar ícones absolutos */
+</style>

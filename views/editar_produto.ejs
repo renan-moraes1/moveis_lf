@@ -1,0 +1,38 @@
+<%- include('partials/menu') %>
+<div class="container mt-4">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Editar Produto</h5>
+        </div>
+        <div class="card-body">
+            <form action="/produtos/editar/<%= produto.id %>" method="POST" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nome do Móvel</label>
+                    <input type="text" name="nome" class="form-control" value="<%= produto.nome %>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Preço (R$)</label>
+                    <input type="number" name="preco" step="0.01" class="form-control" value="<%= produto.preco %>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Estoque Atual</label>
+                    <input type="number" name="estoque" class="form-control" value="<%= produto.estoque %>" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Fornecedor</label>
+                    <select name="fornecedor_id" class="form-select">
+                        <% fornecedores.forEach(f => { %>
+                            <option value="<%= f.id %>" <%= f.id === produto.fornecedor_id ? 'selected' : '' %> >
+                                <%= f.nome %>
+                            </option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="col-12 mt-4">
+                    <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                    <a href="/produtos" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

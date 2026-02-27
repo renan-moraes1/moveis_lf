@@ -1,0 +1,192 @@
+<%- include('partials/menu') %>
+
+<div class="container-fluid py-4">
+    <div class="card p-4 shadow-sm border-0 mb-4 bg-light">
+        <h5 class="mb-4 fw-bold text-dark">
+            <i class="bi bi-cart-plus-fill text-primary me-2"></i>Registrar Nova Venda
+        </h5>
+        
+        <form action="/vendas" method="POST" id="formVenda">
+            <div class="row g-3 mb-3">
+                <div class="col-md-7">
+                    <label class="form-label small fw-bold text-muted">CLIENTE</label>
+                    <select name="cliente" class="form-select select-busca" required>
+                        <option value="">Pesquisar por nome ou CPF...</option>
+                        <% clientes.forEach(c => { %>
+                            <option value="<%= c.nome %>"><%= c.nome %> | CPF: <%= c.cpf || '---' %></option>
+                        <% }) %>
+                    </select>
+                    <div class="mt-1">
+                        <small><a href="/clientes" class="text-decoration-none text-primary">+ Novo Cliente</a></small>
+                    </div>
+                </div>
+
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold text-muted">PRODUTO</label>
+                    <select name="produto_id" class="form-select select-busca" required>
+                        <option value="">Pesquisar produto no estoque...</option>
+                        <% produtos.forEach(p => { %>
+                            <option value="<%= p.id %>"><%= p.nome %> (Estoque: <%= p.estoque %>)</option>
+                        <% }) %>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted">VALOR TOTAL</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white">R$</span>
+                        <input type="number" step="0.01" name="total" id="inputTotal" class="form-control" placeholder="0.00" required>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted">ENTRADA / ADIANTAMENTO</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white">R$</span>
+                        <input type="number" step="0.01" name="entrada" id="inputEntrada" class="form-control" value="0.00">
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted">FORMA DE PAGAMENTO</label>
+                    <select name="tipo" id="selectTipo" class="form-select" required onchange="gerenciarCamposParcelas(this.value)">
+                        <option value="A Vista">À Vista</option>
+                        <option value="Parcelado">Parcelado / Carnê</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-muted">PRAZO DE GARANTIA</label>
+                    <select name="garantia" class="form-select" required>
+                        <option value="Sem Garantia">Sem Garantia</option>
+                        <option value="3 Meses">3 Meses (90 dias)</option>
+                        <option value="6 Meses">6 Meses (180 dias)</option>
+                        <option value="1 Ano">1 Ano (365 dias)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 p-3 mb-3 border rounded bg-white shadow-sm grupo-parcelado" style="display: none; border-left: 5px solid #0d6efd !important;">
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold text-primary">QUANTIDADE DE PARCELAS</label>
+                    <input type="number" name="parcelas" class="form-control" min="1" value="1">
+                    <small class="text-muted">O saldo será dividido igualmente.</small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold text-primary">DATA DO PRIMEIRO VENCIMENTO</label>
+                    <input type="date" name="data_inicio" class="form-control" value="<%= typeof hoje !== 'undefined' ? hoje : '' %>">
+                    <small class="text-muted">As próximas parcelas serão geradas mensalmente.</small>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
+                        <i class="bi bi-check-circle-fill me-2"></i>FINALIZAR E GERAR VENDA
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white py-3">
+            <h5 class="mb-0 fw-bold"><i class="bi bi-clock-history me-2"></i>Histórico Recente de Vendas</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-uppercase" style="font-size: 0.75rem;">
+                    <tr>
+                        <th class="ps-4">Data</th>
+                        <th>Cliente</th>
+                        <th>Produto</th>
+                        <th>Garantia</th>
+                        <th>Total</th>
+                        <th>Entrada</th>
+                        <th class="text-center">Recibo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (typeof vendas !== 'undefined' && vendas.length > 0) { %>
+                        <% vendas.forEach(v => { %>
+                            <tr>
+                                <td class="ps-4 text-muted"><%= v.data.split('-').reverse().join('/') %></td>
+                                <td class="fw-bold"><%= v.cliente %></td>
+                                <td><span class="badge bg-secondary-subtle text-secondary border"><%= v.nome_produto || 'Diversos' %></span></td>
+                                <td><span class="badge bg-light text-dark border"><%= v.garantia || 'Sem info' %></span></td>
+                                <td class="fw-bold">R$ <%= v.total.toFixed(2) %></td>
+                                <td class="text-success fw-bold">R$ <%= (v.entrada || 0).toFixed(2) %></td>
+                                <td class="text-center">
+                                    <a href="/recibo/<%= v.id %>" target="_blank" class="btn btn-sm btn-danger px-3">
+                                        <i class="bi bi-file-earmark-pdf"></i> PDF
+                                    </a>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    <% } else { %>
+                        <tr><td colspan="7" class="text-center py-5 text-muted">Nenhuma venda encontrada.</td></tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+
+<script>
+    // 1. Inicializa Busca Inteligente nos campos de Cliente e Produto
+    document.querySelectorAll('.select-busca').forEach(el => {
+        new TomSelect(el, { 
+            create: false,
+            placeholder: 'Clique para pesquisar...',
+            noResultsText: 'Nenhum resultado encontrado'
+        });
+    });
+
+    // 2. Lógica de Parcelamento e Proteção de Entrada
+    function gerenciarCamposParcelas(valor) {
+        const grupoParcelas = document.querySelector('.grupo-parcelado');
+        const inputEntrada = document.getElementById('inputEntrada');
+        const inputTotal = document.getElementById('inputTotal');
+
+        if (valor === 'Parcelado') {
+            // Mostra campos de parcelas com animação simples
+            grupoParcelas.style.display = 'flex';
+            inputEntrada.readOnly = false;
+            inputEntrada.classList.remove('bg-light');
+        } else {
+            // Esconde parcelas
+            grupoParcelas.style.display = 'none';
+            // Em venda à vista, entrada = total e trava
+            inputEntrada.value = inputTotal.value;
+            inputEntrada.readOnly = true;
+            inputEntrada.classList.add('bg-light');
+        }
+    }
+
+    // 3. Sincroniza Total com Entrada em tempo real se for À Vista
+    document.getElementById('inputTotal').addEventListener('input', function() {
+        const tipo = document.getElementById('selectTipo').value;
+        if (tipo === 'A Vista') {
+            document.getElementById('inputEntrada').value = this.value;
+        }
+    });
+
+    // 4. Garante o estado inicial correto ao carregar a página
+    window.onload = function() {
+        gerenciarCamposParcelas(document.getElementById('selectTipo').value);
+    };
+</script>
+
+<style>
+    .form-control:focus, .form-select:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.1);
+    }
+    .card { border-radius: 12px; }
+    .table th { font-weight: 700; color: #495057; }
+</style>

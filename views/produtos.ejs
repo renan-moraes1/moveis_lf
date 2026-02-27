@@ -1,0 +1,75 @@
+<%- include('partials/menu') %>
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Estoque de Itens</h2>
+    </div>
+
+    <div class="card p-4 mb-4 shadow-sm">
+        <h5 class="card-title">Cadastrar Novo Móvel</h5>
+        <form action="/produtos" method="POST" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Nome do Produto</label>
+                <input type="text" name="nome" class="form-control" placeholder="Ex: Guarda-Roupa Casal" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Preço Venda (R$)</label>
+                <input type="number" name="preco" step="0.01" class="form-control" placeholder="0.00" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Qtd. Estoque</label>
+                <input type="number" name="estoque" class="form-control" placeholder="0" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Fornecedor</label>
+                <select name="fornecedor_id" class="form-select" required>
+                    <option value="">Selecione...</option>
+                    <% fornecedores.forEach(f => { %>
+                        <option value="<%= f.id %>"><%= f.nome %></option>
+                    <% }) %>
+                </select>
+            </div>
+            <div class="col-md-1 d-flex align-items-end">
+                <button type="submit" class="btn btn-success w-100">Add</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Móvel</th>
+                    <th>Fornecedor</th>
+                    <th>Preço</th>
+                    <th>Estoque</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% produtos.forEach(p => { %>
+                    <tr>
+                        <td><strong><%= p.nome %></strong></td>
+                        <td><span class="badge bg-info text-dark"><%= p.forn || 'Não definido' %></span></td>
+                        <td>R$ <%= p.preco.toFixed(2) %></td>
+                        <td><%= p.estoque %> un.</td>
+                        <td>
+                            <% if(p.estoque <= 2) { %>
+                                <span class="badge bg-danger">Estoque Baixo</span>
+                            <% } else { %>
+                                <span class="badge bg-success">Disponível</span>
+                            <% } %>
+                        </td>
+                        <td>
+    <a href="/produtos/editar/<%= p.id %>" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-pencil"></i> Editar
+    </a>
+</td>
+                    </tr>
+                <% }) %>
+                <% if (produtos.length === 0) { %>
+                    <tr><td colspan="5" class="text-center text-muted">Nenhum produto em estoque.</td></tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>

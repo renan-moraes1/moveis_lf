@@ -1,0 +1,50 @@
+<%- include('partials/menu') %>
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Cadastro de Fornecedores</h2>
+    </div>
+
+    <div class="card p-4 mb-4 shadow-sm">
+        <h5 class="card-title">Novo Fornecedor</h5>
+        <form action="/fornecedores" method="POST" class="row g-3">
+            <div class="col-md-5">
+                <input type="text" name="nome" class="form-control" placeholder="Razão Social / Nome" required>
+            </div>
+            <div class="col-md-3">
+                <input type="text" name="cnpj" class="form-control" placeholder="CNPJ">
+            </div>
+            <div class="col-md-3">
+                <input type="text" name="contato" class="form-control" placeholder="Telefone / WhatsApp">
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary w-100">Salvar</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card shadow-sm">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Nome</th>
+                    <th>CNPJ</th>
+                    <th>Contato</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% fornecedores.forEach(f => { %>
+                    <tr>
+                        <td>#<%= f.id %></td>
+                        <td><strong><%= f.nome %></strong></td>
+                        <td><%= f.cnpj %></td>
+                        <td><%= f.contato %></td>
+                    </tr>
+                <% }) %>
+                <% if (fornecedores.length === 0) { %>
+                    <tr><td colspan="4" class="text-center text-muted">Nenhum fornecedor cadastrado.</td></tr>
+                <% } %>
+            </tbody>
+        </table>
+    </div>
+</div>

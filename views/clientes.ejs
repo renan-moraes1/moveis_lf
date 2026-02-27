@@ -1,0 +1,79 @@
+<%- include('partials/menu') %>
+
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2 class="fw-bold text-dark"><i class="bi bi-people-fill text-primary"></i> Gestão de Clientes</h2>
+            <p class="text-muted">Cadastre e gerencie as informações dos seus clientes.</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">Novo Cliente</h5>
+            <form action="/clientes" method="POST" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">Nome Completo</label>
+                    <input type="text" name="nome" class="form-control" placeholder="Ex: João Silva" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold">CPF</label>
+                    <input type="text" name="cpf" class="form-control" placeholder="000.000.000-00">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold">Telefone</label>
+                    <input type="text" name="telefone" class="form-control" placeholder="(00) 00000-0000">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Endereço</label>
+                    <input type="text" name="endereco" class="form-control" placeholder="Rua, Número, Bairro">
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100 shadow-sm">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 overflow-hidden">
+        <div class="card-header bg-dark text-white p-3">
+            <h5 class="mb-0">Clientes Cadastrados</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">ID</th>
+                        <th>Nome</th>
+                        <th>CPF</th>
+                        <th>Telefone</th>
+                        <th>Endereço</th>
+                        <th class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (clientes.length > 0) { %>
+                        <% clientes.forEach(c => { %>
+                            <tr>
+                                <td class="ps-4 text-muted">#<%= c.id %></td>
+                                <td><span class="fw-bold"><%= c.nome %></span></td>
+                                <td><%= c.cpf || '---' %></td>
+                                <td><%= c.telefone || '---' %></td>
+                                <td><%= c.endereco || '---' %></td>
+                                <td class="text-center">
+                                    <form action="/clientes/excluir/<%= c.id %>" method="POST" onsubmit="return confirm('Excluir este cliente?')">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger border-0">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    <% } else { %>
+                        <tr><td colspan="6" class="text-center p-5 text-muted">Nenhum cliente cadastrado.</td></tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,128 @@
+<%- include('partials/menu') %>
+<div class="container mt-4">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h2 class="fw-bold text-dark"><i class="bi bi-cash-stack"></i> Parcelas a Receber</h2>
+            <p class="text-muted">Gerencie os pagamentos pendentes dos seus clientes.</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body">
+            <form action="/financeiro" method="GET" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label fw-bold small">Buscar Cliente</label>
+                    <input type="text" name="cliente" class="form-control" placeholder="Digite o nome do cliente..." value="<%= filtroCliente %>">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small">Mês de Vencimento</label>
+                    <input type="month" name="mes" class="form-control" value="<%= filtroMes %>">
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary px-4">Filtrar</button>
+                    <a href="/financeiro" class="btn btn-outline-secondary">Limpar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 overflow-hidden">
+        <div class="card-header bg-dark text-white p-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Listagem de Pendências</h5>
+            <span class="badge bg-primary"><%= parcelas.length %> Parcelas Encontradas</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Cliente</th>
+                            <th>Vencimento</th>
+                            <th>Valor da Parcela</th>
+                            <th>Status</th>
+                            <th class="text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (parcelas.length > 0) { %>
+                            <% parcelas.forEach(p => { 
+                                let atrasado = (p.vencimento < hoje);
+                            %>
+                            <tr class="<%= atrasado ? 'table-danger' : '' %>">
+                                <td class="ps-4">
+                                    <span class="fw-bold"><%= p.cliente %></span><br>
+                                    <small class="text-muted">Venda #<%= p.venda_id %></small>
+                                </td>
+                                <td class="<%= atrasado ? 'fw-bold text-danger' : '' %>">
+                                    <%= p.vencimento.split('-').reverse().join('/') %>
+                                </td>
+                                <td class="fw-bold">R$ <%= p.valor.toFixed(2) %></td>
+                                <td>
+                                    <% if (atrasado) { %>
+                                        <span class="badge bg-danger pulse">ATRASADO</span>
+                                    <% } else { %>
+                                        <span class="badge bg-warning text-dark">PENDENTE</span>
+                                    <% } %>
+                                </td>
+                                <td class="text-center">
+    <div class="d-flex justify-content-center gap-2">
+        <% 
+            // Configurações da Mensagem
+            let chavePix = "SUA_CHAVE_PIX_AQUI"; // Coloque seu CPF, CNPJ ou Celular aqui
+            let telLimpo = p.telefone ? p.telefone.replace(/\D/g, '') : '';
+            let saudacao = (hoje > p.vencimento) ? "notamos que sua parcela venceu" : "lembramos que sua parcela vence";
+            
+            let mensagem = `Olá ${p.cliente}, tudo bem? Aqui é da *Móveis LF*. 🛋️\n\n` +
+                           `Apenas passando para informar que ${saudacao} em *${p.vencimento.split('-').reverse().join('/')}*.\n` +
+                           `*Valor:* R$ ${p.valor.toFixed(2)}\n\n` +
+                           `Para sua comodidade, você pode pagar via PIX:\n` +
+                           `🔑 Chave: *${chavePix}*\n\n` +
+                           `Se já efetuou o pagamento, por favor desconsidere.`;
+            
+            let linkWhats = `https://api.whatsapp.com/send?phone=55${telLimpo}&text=${encodeURIComponent(mensagem)}`;
+        %>
+
+        <% if (p.telefone) { %>
+            <a href="<%= linkWhats %>" target="_blank" class="btn btn-sm btn-outline-success shadow-sm" title="Cobrar via WhatsApp">
+                <i class="bi bi-whatsapp"></i> Cobrar
+            </a>
+        <% } else { %>
+            <button class="btn btn-sm btn-outline-secondary disabled" title="Sem telefone cadastrado">
+                <i class="bi bi-whatsapp"></i>
+            </button>
+        <% } %>
+
+        <form action="/parcelas/pagar/<%= p.id %>" method="POST" onsubmit="return confirm('Confirmar recebimento?')">
+            <button type="submit" class="btn btn-success btn-sm px-3 shadow-sm">
+                <i class="bi bi-check2-circle"></i> Baixa
+            </button>
+        </form>
+    </div>
+</td>
+                            </tr>
+                            <% }) %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="5" class="text-center p-5 text-muted fst-italic">
+                                    Nenhuma parcela pendente encontrada para este filtro.
+                                </td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .pulse {
+        animation: pulse-red 2s infinite;
+    }
+    @keyframes pulse-red {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+    }
+    .table td { vertical-align: middle; }
+</style>
