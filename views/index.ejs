@@ -132,15 +132,23 @@
                                                     <%= d.status %>
                                                 </span>
                                             </td>
-                                            <td class="text-center">
-                                                <% if(d.status === 'Pendente') { %>
-                                                    <form action="/despesas/pagar/<%= d.id %>" method="POST">
-                                                        <button type="submit" class="btn btn-sm btn-success px-3">Baixa</button>
-                                                    </form>
-                                                <% } else { %>
-                                                    <i class="bi bi-check-circle-fill text-success fs-5"></i>
-                                                <% } %>
-                                            </td>
+                                          <td class="text-center">
+    <div class="d-flex justify-content-center gap-2">
+        <% if(d.status === 'Pendente') { %>
+            <form action="/despesas/pagar/<%= d.id %>" method="POST">
+                <button type="submit" class="btn btn-sm btn-success px-3">Baixa</button>
+            </form>
+        <% } else { %>
+            <i class="bi bi-check-circle-fill text-success fs-5"></i>
+        <% } %>
+        
+        <form action="/despesas/deletar/<%= d.id %>" method="POST" onsubmit="return confirm('Tem certeza que deseja excluir esta despesa?')">
+            <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-trash"></i>
+            </button>
+        </form>
+    </div>
+</td>
                                         </tr>
                                     <% }) %>
                                 <% } else { %>

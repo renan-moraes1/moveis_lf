@@ -544,4 +544,38 @@ app.post('/usuarios/excluir/:id', (req, res) => {
     });
 });
 
+
+// --- DELETAR DESPESA ---
+app.post('/despesas/deletar/:id', verificarLogin, (req, res) => {
+    const id = req.params.id;
+    db.run("DELETE FROM despesas WHERE id = ?", [id], (err) => {
+        if (err) console.error(err.message);
+        res.redirect('/'); // Volta para o dashboard
+    });
+});
+
+// --- DELETAR VENDA (COM ESTORNO DE ESTOQUE E PARCELAS) ---
+app.post('/vendas/deletar/:id', verificarLogin, (req, res) => {
+    const vendaId = req.params.id;
+
+    db.serialize(() => {
+        // 1. Recupera o produto para devolver ao estoque
+        db.get("SELECT produto_id FROM vendas WHERE id = ?", [vendaId], (err, row) => {
+            if (row) {
+                db.run("UPDATE produtos SET estoque = estoque + 1 WHERE id = ?", [row.produto_id]);
+            }
+
+            // 2. Deleta as parcelas vinculadas
+            db.run("DELETE FROM parcelas WHERE venda_id = ?", [vendaId], () => {
+
+                // 3. Deleta a venda por último
+                db.run("DELETE FROM vendas WHERE id = ?", [vendaId], () => {
+                    res.redirect('/vendas');
+                });
+            });
+        });
+    });
+});
+
+
 app.listen(3000, () => console.log("Servidor rodando em http://localhost:3000"));

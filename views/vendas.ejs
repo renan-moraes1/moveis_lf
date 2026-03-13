@@ -119,10 +119,18 @@
                                 <td class="fw-bold">R$ <%= v.total.toFixed(2) %></td>
                                 <td class="text-success fw-bold">R$ <%= (v.entrada || 0).toFixed(2) %></td>
                                 <td class="text-center">
-                                    <a href="/recibo/<%= v.id %>" target="_blank" class="btn btn-sm btn-danger px-3">
-                                        <i class="bi bi-file-earmark-pdf"></i> PDF
-                                    </a>
-                                </td>
+    <div class="d-flex justify-content-center gap-2">
+        <a href="/recibo/<%= v.id %>" target="_blank" class="btn btn-sm btn-outline-danger">
+            <i class="bi bi-file-earmark-pdf"></i> PDF
+        </a>
+        
+        <form action="/vendas/deletar/<%= v.id %>" method="POST" onsubmit="return confirm('Ao excluir a venda, o estoque será devolvido e as parcelas apagadas. Confirmar?')">
+            <button type="submit" class="btn btn-sm btn-outline-dark">
+                <i class="bi bi-trash"></i>
+            </button>
+        </form>
+    </div>
+</td>
                             </tr>
                         <% }) %>
                     <% } else { %>
