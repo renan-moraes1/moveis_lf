@@ -1,0 +1,5 @@
+node_modules/
+sistema_moveis.db
+sistema_moveis.db-shm
+sistema_moveis.db-wal
+.env
