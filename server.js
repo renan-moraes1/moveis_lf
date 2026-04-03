@@ -2,24 +2,35 @@ const express = require('express');
 const sqlite3 = require('sqlite3').verbose();
 const PDFDocument = require('pdfkit');
 const session = require('express-session');
-const bcrypt = require('bcrypt'); // Adicionado para segurança de senha
-const app = express(); // Criado no lugar correto agora
+const bcrypt = require('bcrypt'); 
+const app = express(); 
 
-// --- CONFIGURAÇÃO ---
+// --- CONFIGURAÇÃO (ORDEm CRUCIAL) ---
+
+// 1. Tradutores de dados (Coloque isso ANTES de app.use(session) e das rotas)
+app.use(express.json()); 
+app.use(express.urlencoded({ extended: true })); 
+
+// 2. Outros middlewares
+app.use(express.static('public'));
 app.set('view engine', 'ejs');
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static('public')); // Para carregar imagens/logos se houver
 
-// Configuração da Sessão
+// 3. Configuração da Sessão
 app.use(session({
     secret: 'chave-secreta-moveis-lf',
     resave: false,
     saveUninitialized: true,
-    cookie: { maxAge: 8 * 60 * 60 * 1000 } // 8 horas
+    cookie: { maxAge: 8 * 60 * 60 * 1000 }
 }));
 
-// --- BANCO DE DADOS ---
-const db = new sqlite3.Database('./sistema_moveis.db');
+// --- BANCO DE DADOS (Com Modo de Estabilidade) ---
+const db = new sqlite3.Database('./sistema_moveis.db', (err) => {
+    if (!err) {
+        // Ativa o modo WAL para evitar o "Database is locked" na VPS
+        db.run("PRAGMA journal_mode = WAL");
+        db.run("PRAGMA busy_timeout = 5000");
+    }
+});
 
 db.serialize(() => {
     db.run(`CREATE TABLE IF NOT EXISTS fornecedores (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT, cnpj TEXT, contato TEXT)`);
