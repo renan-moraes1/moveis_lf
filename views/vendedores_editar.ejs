@@ -1,0 +1,25 @@
+<%- include('partials/menu') %>
+<div class="container py-4">
+    <div class="card p-4 shadow-sm border-0 bg-light">
+        <h5 class="fw-bold"><i class="bi bi-pencil-square me-2"></i>Editar Vendedor</h5>
+        <form action="/vendedores/editar/<%= v.id %>" method="POST">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">NOME</label>
+                    <input type="text" name="nome" class="form-control" value="<%= v.nome %>" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">CPF</label>
+                    <input type="text" name="cpf" class="form-control" value="<%= v.cpf %>">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">COMISSÃO (%)</label>
+                    <input type="number" step="0.1" name="comissao_pct" class="form-control" value="<%= v.comissao_pct %>" required>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-success w-100">SALVAR ALTERAÇÕES</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

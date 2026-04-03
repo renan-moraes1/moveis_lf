@@ -206,60 +206,96 @@ app.post('/clientes/excluir/:id', (req, res) => {
     db.run("DELETE FROM clientes WHERE id = ?", [req.params.id], () => res.redirect('/clientes'));
 });
 
-// --- VENDAS ---
+// ==========================================
+// ROTA PARA ABRIR A TELA DE VENDAS
+// ==========================================
+// ==========================================
+// ROTA PARA ABRIR A TELA DE VENDAS (GET)
+// ==========================================
 app.get('/vendas', (req, res) => {
-    db.all("SELECT v.*, p.nome as nome_produto FROM vendas v LEFT JOIN produtos p ON v.produto_id = p.id ORDER BY v.id DESC", (err, listaVendas) => {
+    // 1. Busca vendas com nome do produto e do vendedor (LEFT JOIN)
+    const sqlVendas = `
+        SELECT v.*, p.nome as nome_produto, vend.nome as nome_vendedor 
+        FROM vendas v 
+        LEFT JOIN produtos p ON v.produto_id = p.id 
+        LEFT JOIN vendedores vend ON v.vendedor_id = vend.id
+        ORDER BY v.id DESC LIMIT 50`;
+
+    db.all(sqlVendas, (err, listaVendas) => {
+        // 2. Busca produtos
         db.all("SELECT * FROM produtos WHERE estoque > 0 ORDER BY nome ASC", (err, listaProdutos) => {
+            // 3. Busca clientes
             db.all("SELECT * FROM clientes ORDER BY nome ASC", (err, listaClientes) => {
-                res.render('vendas', { vendas: listaVendas || [], produtos: listaProdutos || [], clientes: listaClientes || [] });
+                // 4. Busca vendedores (ESSENCIAL PARA O DROPDOWN)
+                db.all("SELECT * FROM vendedores ORDER BY nome ASC", (err, listaVendedores) => {
+                    res.render('vendas', { 
+                        vendas: listaVendas || [], 
+                        produtos: listaProdutos || [], 
+                        clientes: listaClientes || [],
+                        vendedores: listaVendedores || [] // Adicionado aqui
+                    });
+                });
             });
         });
     });
 });
 
+// ==========================================
+// ROTA PARA SALVAR A VENDA (POST)
+// ==========================================
 app.post('/vendas', (req, res) => {
-    // Adicionado 'garantia' aqui
-    let { cliente, produto_id, total, entrada, tipo, parcelas, data_inicio, garantia } = req.body;
+    let { cliente, produto_id, total, entrada, tipo, parcelas, data_inicio, garantia, vendedor_id } = req.body;
     
     const valorTotal = parseFloat(total) || 0;
-    let valorEntrada = (tipo === 'A Vista') ? valorTotal : (parseFloat(entrada) || 0);
+    const numParcelas = parseInt(parcelas) || 0;
+    const idVendedorFinal = (vendedor_id === "" || !vendedor_id) ? null : vendedor_id;
+    const valorEntrada = (tipo === 'A Vista') ? valorTotal : (parseFloat(entrada) || 0);
 
     db.get("SELECT estoque FROM produtos WHERE id = ?", [produto_id], (err, produto) => {
         if (err || !produto || produto.estoque <= 0) {
             return res.send("<script>alert('Sem estoque!'); window.history.back();</script>");
         }
 
-        // Adicionado 'garantia' e mais um '?' no INSERT
-        const sqlVenda = "INSERT INTO vendas (cliente, produto_id, total, entrada, data, tipo, garantia) VALUES (?, ?, ?, ?, date('now'), ?, ?)";
-        
-        db.run(sqlVenda, [cliente, produto_id, valorTotal, valorEntrada, tipo, garantia], function(err) {
-            if (err) {
-                console.error(err);
-                return res.send("Erro ao salvar a venda.");
-            }
+        // Busca comissão
+        if (idVendedorFinal) {
+            db.get("SELECT comissao_pct FROM vendedores WHERE id = ?", [idVendedorFinal], (err, v) => {
+                salvarVenda(v ? v.comissao_pct : 1.5);
+            });
+        } else {
+            salvarVenda(0);
+        }
 
-            const vendaId = this.lastID;
+        function salvarVenda(pct) {
+            const sql = `INSERT INTO vendas (cliente, produto_id, total, entrada, data, tipo, garantia, vendedor_id, vendedor_comissao_pct) 
+                         VALUES (?, ?, ?, ?, date('now'), ?, ?, ?, ?)`;
             
-            // Baixa no estoque
-            db.run("UPDATE produtos SET estoque = estoque - 1 WHERE id = ?", [produto_id]);
+            db.run(sql, [cliente, produto_id, valorTotal, valorEntrada, tipo, garantia, idVendedorFinal, pct], function(err) {
+                if (err) return res.send("Erro ao salvar venda.");
 
-            // Lógica de parcelamento
-            if (tipo === 'Parcelado') {
-                const qtd = parseInt(parcelas) || 1;
-                const valorParc = (valorTotal - valorEntrada) / qtd;
-                
-                for (let i = 0; i < qtd; i++) {
-                    let d = new Date(data_inicio);
-                    // Ajuste para garantir que as parcelas pulem os meses corretamente
-                    d.setMonth(d.getUTCMonth() + i); 
+                const vendaId = this.lastID;
+                db.run("UPDATE produtos SET estoque = estoque - 1 WHERE id = ?", [produto_id]);
+
+                // GERAR PARCELAS
+                // Aceita tanto 'Parcelado' quanto 'Crediário'
+                if ((tipo === 'Parcelado' || tipo === 'Crediário') && numParcelas > 0) {
+                    const valorParcela = (valorTotal - valorEntrada) / numParcelas;
                     
-                    db.run("INSERT INTO parcelas (venda_id, valor, vencimento) VALUES (?, ?, ?)", 
-                        [vendaId, valorParc, d.toISOString().split('T')[0]]
-                    );
+                    // Ajuste de data para evitar bug de fuso horário (T12:00:00)
+                    let dataBase = data_inicio ? new Date(data_inicio + "T12:00:00") : new Date();
+
+                    for (let i = 1; i <= numParcelas; i++) {
+                        const vencimento = dataBase.toISOString().split('T')[0];
+                        
+                        // Salvando com as colunas numero e status
+                        db.run("INSERT INTO parcelas (venda_id, numero, valor, vencimento, status) VALUES (?, ?, ?, ?, 'Pendente')", 
+                            [vendaId, i, valorParcela, vencimento]);
+
+                        dataBase.setMonth(dataBase.getMonth() + 1);
+                    }
                 }
-            }
-            res.redirect('/vendas');
-        });
+                res.redirect('/vendas');
+            });
+        }
     });
 });
 
@@ -569,24 +605,249 @@ app.post('/despesas/deletar/:id', verificarLogin, (req, res) => {
 app.post('/vendas/deletar/:id', verificarLogin, (req, res) => {
     const vendaId = req.params.id;
 
-    db.serialize(() => {
-        // 1. Recupera o produto para devolver ao estoque
-        db.get("SELECT produto_id FROM vendas WHERE id = ?", [vendaId], (err, row) => {
-            if (row) {
-                db.run("UPDATE produtos SET estoque = estoque + 1 WHERE id = ?", [row.produto_id]);
-            }
+    // 1. Primeiro, buscamos qual era o produto para devolver o item ao estoque
+    db.get("SELECT produto_id FROM vendas WHERE id = ?", [vendaId], (err, venda) => {
+        if (venda) {
+            // Devolve 1 unidade ao estoque
+            db.run("UPDATE produtos SET estoque = estoque + 1 WHERE id = ?", [venda.produto_id]);
+        }
 
-            // 2. Deleta as parcelas vinculadas
-            db.run("DELETE FROM parcelas WHERE venda_id = ?", [vendaId], () => {
+        // 2. Apaga todas as parcelas vinculadas a essa venda
+        db.run("DELETE FROM parcelas WHERE venda_id = ?", [vendaId], (err) => {
+            if (err) console.error("Erro ao deletar parcelas:", err.message);
 
-                // 3. Deleta a venda por último
-                db.run("DELETE FROM vendas WHERE id = ?", [vendaId], () => {
-                    res.redirect('/vendas');
-                });
+            // 3. Por fim, apaga a venda em si
+            db.run("DELETE FROM vendas WHERE id = ?", [vendaId], (err) => {
+                if (err) {
+                    console.error("Erro ao deletar venda:", err.message);
+                    return res.send("Erro ao excluir a venda.");
+                }
+                // Sucesso! Volta para a tela de vendas
+                res.redirect('/vendas');
+            });
+        });
+    });
+});
+// Listar vendedores
+app.get('/vendedores', verificarLogin, (req, res) => {
+    db.all("SELECT * FROM vendedores", [], (err, rows) => {
+        res.render('vendedores', { vendedores: rows });
+    });
+});
+
+app.post('/vendedores/novo', verificarLogin, (req, res) => {
+    const { nome, cpf, cargo, comissao_pct } = req.body;
+    // Pega o valor digitado ou usa 1.5 como segurança
+    const pct = parseFloat(comissao_pct) || 1.5; 
+
+    db.run("INSERT INTO vendedores (nome, cpf, cargo, comissao_pct) VALUES (?, ?, ?, ?)", [nome, cpf, cargo, pct], (err) => {
+        if (err) return res.send("Erro ao cadastrar");
+        res.redirect('/vendedores');
+    });
+});
+
+app.get('/comissoes', verificarLogin, (req, res) => {
+    let mesFiltro = req.query.mes || new Date().toISOString().slice(0, 7);
+
+    const sql = `
+        SELECT 
+            v.id AS id_vendedor, 
+            v.nome AS vendedor,
+            -- REGRA: Prioridade para a comissão fechada (f.comissao_pct)
+            IFNULL(f.comissao_pct, v.comissao_pct) AS comissao_usada,
+            COUNT(vend.id) AS qtd_vendas,
+            IFNULL(SUM(vend.total), 0) AS total_vendas,
+            -- Cálculo sobre o total mensal com a taxa certa
+            IFNULL(SUM(vend.total), 0) * (IFNULL(f.comissao_pct, v.comissao_pct) / 100.0) AS comissao_total
+        FROM vendedores v
+        LEFT JOIN fechamento_comissoes f ON v.id = f.vendedor_id AND f.mes = ?
+        LEFT JOIN vendas vend ON v.id = vend.vendedor_id AND vend.data LIKE ?
+        GROUP BY v.id
+        ORDER BY total_vendas DESC
+    `;
+
+    db.all(sql, [mesFiltro, mesFiltro + '%'], (err, rows) => {
+        if (err) return res.render('comissoes', { comissoes: [], mes: mesFiltro, totalVendido: 0, totalComissao: 0 });
+
+        let totalVendido = 0;
+        let totalComissao = 0;
+        rows.forEach(r => {
+            totalVendido += r.total_vendas;
+            totalComissao += r.comissao_total;
+        });
+
+        // Adicionamos a lista de todos os vendedores para o Modal de ajuste
+        db.all("SELECT id, nome FROM vendedores ORDER BY nome ASC", [], (err, listaVendedores) => {
+            res.render('comissoes', { 
+                comissoes: rows, 
+                mes: mesFiltro, 
+                totalVendido, 
+                totalComissao,
+                listaVendedores // Para o formulário de ajuste
             });
         });
     });
 });
 
+app.get('/comissoes/pdf/:id', verificarLogin, (req, res) => {
+    const vendedorId = req.params.id;
+    const mesFiltro = req.query.mes || new Date().toISOString().slice(0, 7);
+
+    // 1. Buscamos o vendedor E a possível taxa travada para este mês (LEFT JOIN)
+    const sqlVendedor = `
+        SELECT v.*, f.comissao_pct AS taxa_fechada
+        FROM vendedores v
+        LEFT JOIN fechamento_comissoes f ON v.id = f.vendedor_id AND f.mes = ?
+        WHERE v.id = ?`;
+
+    db.get(sqlVendedor, [mesFiltro, vendedorId], (err, vendedor) => {
+        if (!vendedor) return res.send("Vendedor não encontrado.");
+
+        // Definimos qual taxa usar: a travada no mês ou a padrão do cadastro
+        const taxaAplicada = vendedor.taxa_fechada !== null ? vendedor.taxa_fechada : (vendedor.comissao_pct || 1.5);
+
+        // 2. Buscamos as vendas do mês
+        const sqlVendas = `
+            SELECT v.data, v.cliente, p.nome as produto, v.total 
+            FROM vendas v
+            LEFT JOIN produtos p ON v.produto_id = p.id
+            WHERE v.vendedor_id = ? AND v.data LIKE ?
+            ORDER BY v.data ASC`;
+
+        db.all(sqlVendas, [vendedorId, mesFiltro + '%'], (err, vendas) => {
+            const doc = new PDFDocument({ margin: 40, size: 'A4' });
+            let filename = `Comissao_${vendedor.nome.replace(/\s/g, '_')}_${mesFiltro}.pdf`;
+
+            res.setHeader('Content-disposition', 'attachment; filename=' + filename);
+            res.setHeader('Content-type', 'application/pdf');
+
+            // --- CABEÇALHO ---
+            doc.rect(40, 40, 515, 60).fill('#0d6efd');
+            doc.fillColor('#ffffff').fontSize(20).font('Helvetica-Bold').text('MÓVEIS LF', 55, 55);
+            doc.fontSize(11).font('Helvetica').text('RECIBO DE FECHAMENTO MENSAL', 55, 78);
+            doc.fontSize(12).font('Helvetica-Bold').text(`Referência: ${mesFiltro.split('-').reverse().join('/')}`, 350, 65, { width: 190, align: 'right' });
+
+            // --- INFO DO VENDEDOR ---
+            doc.rect(40, 115, 515, 65).fill('#f8f9fa').stroke('#dee2e6');
+            doc.fillColor('#343a40').fontSize(10).font('Helvetica-Bold').text('DADOS DO COLABORADOR', 55, 125);
+            
+            doc.font('Helvetica').fontSize(10);
+            doc.text(`Nome: ${vendedor.nome.toUpperCase()}`, 55, 145);
+            doc.text(`CPF: ${vendedor.cpf || 'Não informado'}`, 55, 160);
+            
+            doc.text(`Cargo: ${vendedor.cargo || 'Vendedor'}`, 300, 145);
+            // Mostramos se a taxa é fixa do mês ou a padrão
+            const statusTaxa = vendedor.taxa_fechada !== null ? "(Taxa Fixada para este mês)" : "(Taxa Padrão)";
+            doc.text(`Comissão Aplicada: ${taxaAplicada.toFixed(1)}% ${statusTaxa}`, 300, 160);
+
+            // --- TABELA DE VENDAS ---
+            let y = 200;
+            doc.rect(40, y, 515, 20).fill('#343a40');
+            doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(9);
+            doc.text('DATA', 55, y + 6);
+            doc.text('CLIENTE', 120, y + 6);
+            doc.text('PRODUTO', 280, y + 6);
+            doc.text('VALOR (R$)', 450, y + 6, { width: 95, align: 'right' });
+            
+            y += 25;
+            doc.font('Helvetica').fontSize(9);
+            let totalVendido = 0;
+
+            vendas.forEach((v, index) => {
+                if (y > 720) { doc.addPage(); y = 50; }
+                if (index % 2 === 0) { doc.rect(40, y - 4, 515, 18).fill('#f2f2f2'); }
+                
+                doc.fillColor('#333333');
+                doc.text(v.data.split('-').reverse().join('/'), 55, y);
+                doc.text(v.cliente.substring(0, 30), 120, y);
+                doc.text((v.produto || 'DIVERSOS').substring(0, 28), 280, y);
+                doc.text(v.total.toFixed(2), 450, y, { width: 95, align: 'right' });
+
+                totalVendido += v.total;
+                y += 18;
+            });
+
+            // --- RESUMO FINANCEIRO ---
+            y += 15;
+            const valorComissao = totalVendido * (taxaAplicada / 100);
+
+            doc.rect(285, y, 270, 75).fill('#e9ecef').stroke('#ced4da');
+            doc.fillColor('#212529').font('Helvetica-Bold').fontSize(10);
+            doc.text('RESUMO FINANCEIRO', 295, y + 10);
+            
+            doc.font('Helvetica');
+            doc.text('Soma das Vendas:', 295, y + 30);
+            doc.text(`R$ ${totalVendido.toFixed(2)}`, 430, y + 30, { width: 115, align: 'right' });
+            
+            doc.font('Helvetica-Bold').fontSize(12).fillColor('#198754');
+            doc.text(`COMISSÃO (${taxaAplicada.toFixed(1)}%):`, 295, y + 50);
+            doc.text(`R$ ${valorComissao.toFixed(2)}`, 430, y + 50, { width: 115, align: 'right' });
+
+            // --- ASSINATURAS ---
+            y += 130;
+            if (y > 750) { doc.addPage(); y = 80; }
+            doc.fillColor('#000000').font('Helvetica').fontSize(9);
+            doc.moveTo(70, y).lineTo(250, y).stroke('#000000');
+            doc.text('Assinatura / Empresa', 70, y + 10, { width: 180, align: 'center' });
+
+            doc.moveTo(300, y).lineTo(480, y).stroke('#000000');
+            doc.text(`Assinatura / ${vendedor.nome.split(' ')[0]}`, 300, y + 10, { width: 180, align: 'center' });
+            doc.pipe(res);
+            doc.end();
+        });
+    });
+});
+
+// Abrir tela de edição
+app.get('/vendedores/editar/:id', verificarLogin, (req, res) => {
+    db.get("SELECT * FROM vendedores WHERE id = ?", [req.params.id], (err, row) => {
+        if (!row) return res.redirect('/vendedores');
+        res.render('vendedores_editar', { v: row });
+    });
+});
+
+// Salvar a edição
+app.post('/vendedores/editar/:id', verificarLogin, (req, res) => {
+    const { nome, cpf, cargo, comissao_pct } = req.body;
+    db.run("UPDATE vendedores SET nome = ?, cpf = ?, cargo = ?, comissao_pct = ? WHERE id = ?", 
+        [nome, cpf, cargo, comissao_pct, req.params.id], 
+        (err) => {
+            res.redirect('/vendedores');
+        }
+    );
+});
+
+// Rota para travar/atualizar a comissão de um mês específico
+// ==========================================
+// ROTA PARA SALVAR O AJUSTE RETROATIVO
+// ==========================================
+app.post('/vendedores/ajustar-retroativo', verificarLogin, (req, res) => {
+    const { vendedor_id, mes, nova_comissao } = req.body;
+    
+    // Pega o mês exato de hoje (ex: "2026-04")
+    const mesAtual = new Date().toISOString().slice(0, 7);
+
+    // TRAVA DE SEGURANÇA: Bloqueia mês atual e meses futuros
+    if (mes >= mesAtual) {
+        return res.send(`
+            <script>
+                alert('Acesso negado! Para alterar a comissão do mês atual, vá no menu Vendedores e edite o cadastro.');
+                window.location.href = '/comissoes';
+            </script>
+        `);
+    }
+    
+    const taxaFormatada = parseFloat(nova_comissao.replace(',', '.'));
+
+    const sql = `
+        INSERT OR REPLACE INTO fechamento_comissoes (vendedor_id, mes, comissao_pct)
+        VALUES (?, ?, ?)
+    `;
+
+    db.run(sql, [vendedor_id, mes, taxaFormatada], (err) => {
+        if (err) return res.send("Erro ao ajustar comissão.");
+        res.redirect(`/comissoes?mes=${mes}`);
+    });
+});
 
 app.listen(3000, () => console.log("Servidor rodando em http://localhost:3000"));
