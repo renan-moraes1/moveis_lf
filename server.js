@@ -24,7 +24,7 @@ app.use(session({
     secret: 'chave-secreta-moveis-lf',
     resave: false,
     saveUninitialized: true,
-    cookie: { maxAge: 8 * 60 * 60 * 1000 }
+    cookie: { maxAge: 5 * 24 * 60 * 60 * 1000 }
 }));
 
 // --- BANCO DE DADOS (Com Modo de Estabilidade) ---
@@ -84,10 +84,24 @@ app.use((req, res, next) => {
 // --- ROTAS DE AUTENTICAÇÃO ---
 app.get('/login', (req, res) => res.render('login', { erro: null }));
 
-// BINDAGEM DA ROTA: Injetamos o decodificador diretamente aqui para garantir o preenchimento do req.body
+// BINDAGEM DA ROTA BLINDADA: Injetamos o decodificador diretamente aqui
 app.post('/login', decodificadorFormulario, (req, res) => {
+    
+    // --- TRAVA DE SEGURANÇA: Impede o crash por 'undefined' ---
+    if (!req.body || !req.body.usuario || !req.body.senha) {
+        return res.render('login', { 
+            erro: 'Sessão expirada ou dados inválidos. Por favor, atualize a página (F5) e tente novamente.' 
+        });
+    }
+
     const { usuario, senha } = req.body;
+
     db.get("SELECT * FROM usuarios WHERE usuario = ?", [usuario], (err, user) => {
+        if (err) {
+            console.error("Erro no banco ao logar:", err.message);
+            return res.render('login', { erro: 'Erro interno no servidor.' });
+        }
+
         if (user && bcrypt.compareSync(senha, user.senha)) {
             req.session.usuarioLogado = true;
             req.session.userName = user.nome;
